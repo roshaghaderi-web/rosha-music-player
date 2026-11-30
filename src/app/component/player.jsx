@@ -15,6 +15,7 @@ export default function Player() {
   const [thisSong, setthisSong] = useState(0)
   const currentSong = songs[thisSong] || songs[0]
   const audioref = useRef(null)
+  const shouldPlayRef = useRef(false)
   const [repeat, setrepeat] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
@@ -22,46 +23,29 @@ export default function Player() {
   const [isLiked, setIsLiked] = useState(false)
 
   const formatTime = (time) => {
-        const minutes = Math.floor(time / 60)
-        const seconds = Math.floor(time % 60)
+    const minutes = Math.floor(time / 60)
+    const seconds = Math.floor(time % 60)
 
-        return `${minutes}:${String(seconds).padStart(2, '0')}`
-    }       
+    return `${minutes}:${String(seconds).padStart(2, '0')}`
+  }
 
-    ////////////////////////////////
+  ////////////////////////////////
   const handeleplay = () => {
-    if (!audioref.current) return
-
-    if (audioref.current.paused) {
-      audioref.current.play()
-        .then(() => setplay(true))
-        .catch(() => setplay(false))
-    } else {
-      audioref.current.pause()
-      setplay(false)
-    }
+    const next = !shouldPlayRef.current
+    shouldPlayRef.current = next
+    setplay(next)
   }
 
   ////////////////////////////
   const handelenext = () => {
-    if (thisSong < songs.length - 1) {
-      setthisSong(thisSong + 1)
-    } else {
-      setthisSong(0)
-
-    }
+    shouldPlayRef.current = true
+    setthisSong(prev => (prev + 1) % songs.length)
     setplay(true)
-    console.log(thisSong);
-
   }
-  /////////////////////////////
+  ///////////////////////////
   const handeleprev = () => {
-    if (thisSong > 0) {
-      setthisSong(thisSong - 1)
-
-    } else {
-      setthisSong(songs.length - 1)
-    }
+    shouldPlayRef.current = true
+    setthisSong(prev => prev > 0 ? prev - 1 : songs.length - 1)
     setplay(true)
   }
   //////////////////////////////
@@ -103,16 +87,19 @@ export default function Player() {
 
   ////////////////////
   useEffect(() => {
-    if (!audioref.current) return
+    const audio = audioref.current
+    if (!audio) return
 
     if (play) {
-      audioref.current.play().catch(() => {
+      audio.play().catch(() => {
+        shouldPlayRef.current = false
         setplay(false)
       })
     } else {
-      audioref.current.pause()
+      audio.pause()
     }
   }, [thisSong, play])
+  ///////////////////////
 
   useEffect(() => {
     if (!audioref.current) return
@@ -186,14 +173,16 @@ export default function Player() {
       const { action, value } = event.detail || {}
 
       switch (action) {
-
-        case 'play':
-          setplay(prev => !prev)
+        case 'play': {
+          const next = !shouldPlayRef.current
+          shouldPlayRef.current = next
+          setplay(next)
           break
-
+        }
         case 'next':
           setthisSong(prev => (prev + 1) % songs.length)
           setplay(true)
+          shouldPlayRef.current = true
           break
 
         case 'prev':
@@ -201,6 +190,7 @@ export default function Player() {
             prev > 0 ? prev - 1 : songs.length - 1
           )
           setplay(true)
+          shouldPlayRef.current = true
           break
 
         case 'shuffle':
@@ -214,6 +204,7 @@ export default function Player() {
 
             return random
           })
+          shouldPlayRef.current = true
           setplay(true)
           break
 
@@ -279,8 +270,16 @@ export default function Player() {
           setCurrentTime(e.currentTarget.currentTime)
         }}
 
-        onPlay={() => setplay(true)}
-        onPause={() => setplay(false)}
+        onPlay={() => {
+          shouldPlayRef.current = true
+          setplay(true)
+        }}
+
+        onPause={(e) => {
+          if (!shouldPlayRef.current && e.currentTarget.paused) {
+            setplay(false)
+          }
+        }}
 
         onEnded={() => {
           if (repeat) {
