@@ -16,6 +16,7 @@ export default function Player() {
   const currentSong = songs[thisSong] || songs[0]
   const audioref = useRef(null)
   const shouldPlayRef = useRef(false)
+  const playRequestRef = useRef(0)
   const [repeat, setrepeat] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
@@ -90,17 +91,32 @@ export default function Player() {
     const audio = audioref.current
     if (!audio) return
 
-    if (play) {
-      audio.play().catch(() => {
-        shouldPlayRef.current = false
-        setplay(false)
-      })
-    } else {
+    const requestId = ++playRequestRef.current
+
+    if (!play) {
       audio.pause()
+      return
     }
+
+    audio.play().catch((error) => {
+      if (requestId !== playRequestRef.current) return
+      if (error.name === 'AbortError') return
+
+      shouldPlayRef.current = false
+      setplay(false)
+    })
   }, [thisSong, play])
   ///////////////////////
+  useEffect(() => {
+    const nextIndex = (thisSong + 1) % songs.length
+    const nextSong = songs[nextIndex]
 
+    if (!nextSong?.cover) return
+
+    const cover = new window.Image()
+    cover.src = nextSong.cover
+  }, [thisSong])
+  ////////////////////////
   useEffect(() => {
     if (!audioref.current) return
     audioref.current.volume = volume
